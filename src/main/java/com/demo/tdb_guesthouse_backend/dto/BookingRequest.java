@@ -9,6 +9,7 @@ public class BookingRequest {
     private String devoteeName;
     private String devoteePhone;
     private Integer numberOfRooms;
+    private String idempotencyKey;
 
     public BookingRequest() {
     }
@@ -20,6 +21,16 @@ public class BookingRequest {
         this.devoteeName = devoteeName;
         this.devoteePhone = devoteePhone;
         this.numberOfRooms = numberOfRooms;
+    }
+
+    public BookingRequest(Long roomTypeId, LocalDate night, String devoteeName,
+                          String devoteePhone, Integer numberOfRooms, String idempotencyKey) {
+        this.roomTypeId = roomTypeId;
+        this.night = night;
+        this.devoteeName = devoteeName;
+        this.devoteePhone = devoteePhone;
+        this.numberOfRooms = numberOfRooms;
+        this.idempotencyKey = idempotencyKey;
     }
 
     public Long getRoomTypeId() {
@@ -60,5 +71,13 @@ public class BookingRequest {
 
     public void setNumberOfRooms(Integer numberOfRooms) {
         this.numberOfRooms = numberOfRooms;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
     }
 }

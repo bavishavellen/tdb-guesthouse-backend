@@ -15,8 +15,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByRoomTypeIdAndNight(Long roomTypeId, LocalDate night);
 
-    @Query("SELECT COALESCE(SUM(b.numberOfRooms), 0) FROM Booking b WHERE b.roomType.id = :roomTypeId AND b.night = :night")
+    @Query("SELECT COALESCE(SUM(b.numberOfRooms), 0) FROM Booking b WHERE b.roomType.id = :roomTypeId AND b.night = :night AND b.status = 'CONFIRMED'")
     Integer sumNumberOfRoomsByRoomTypeAndNight(@Param("roomTypeId") Long roomTypeId, @Param("night") LocalDate night);
 
     Optional<Booking> findByIdAndRoomTypeIdAndNight(Long id, Long roomTypeId, LocalDate night);
+
+    Optional<Booking> findByIdempotencyKey(String idempotencyKey);
 }

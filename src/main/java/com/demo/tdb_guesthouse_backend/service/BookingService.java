@@ -13,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -49,8 +51,19 @@ public class BookingService {
     }
 
     public BookingDTO createBooking(BookingRequest bookingRequest) {
-        RoomType roomType = roomTypeRepository.findById(bookingRequest.getRoomTypeId())
-                .orElseThrow(() -> new RuntimeException("Room type not found with id: " + bookingRequest.getRoomTypeId()));
+        // P3: Idempotency - if a key is provided, check for existing booking
+        if (bookingRequest.getIdempotencyKey() != null && !bookingRequest.getIdempotencyKey().isBlank()) {
+            var existing = bookingRepository.findByIdempotencyKey(bookingRequest.getIdempotencyKey());
+            if (existing.isPresent()) {
+                return convertToDTO(existing.get());
+            }
+        }
+
+        // P2: Pessimistic lock on RoomType to prevent double booking across concurrent requests
+        RoomType roomType = roomTypeRepository.findByIdForUpdate(bookingRequest.getRoomTypeId());
+        if (roomType == null) {
+            throw new RuntimeException("Room type not found with id: " + bookingRequest.getRoomTypeId());
+        }
 
         if (!roomType.getNight().equals(bookingRequest.getNight())) {
             throw new RuntimeException("Room type night does not match booking night");
@@ -66,6 +79,11 @@ public class BookingService {
                     bookingRequest.getNumberOfRooms() + ", Available: " + remainingRooms);
         }
 
+        String idempotencyKey = bookingRequest.getIdempotencyKey();
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            idempotencyKey = UUID.randomUUID().toString();
+        }
+
         Booking booking = new Booking();
         booking.setRoomType(roomType);
         booking.setNight(bookingRequest.getNight());
@@ -75,16 +93,31 @@ public class BookingService {
         booking.setTotalPrice(roomType.getBasePrice().multiply(BigDecimal.valueOf(bookingRequest.getNumberOfRooms())));
         booking.setBookingDate(LocalDateTime.now());
         booking.setStatus("CONFIRMED");
+        booking.setIdempotencyKey(idempotencyKey);
 
         Booking saved = bookingRepository.save(booking);
         return convertToDTO(saved);
     }
 
     public void cancelBooking(Long id) {
-        if (!bookingRepository.existsById(id)) {
-            throw new RuntimeException("Booking not found with id: " + id);
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Booking not found with id: " + id));
+
+        // P4: If already cancelled, treat as idempotent (no-op, success)
+        if ("CANCELLED".equals(booking.getStatus())) {
+            return;
         }
-        bookingRepository.deleteById(id);
+
+        // P4: Check if check-in time has passed
+        RoomType roomType = booking.getRoomType();
+        LocalDateTime checkInDateTime = roomType.getNight().atTime(roomType.getCheckInTime());
+        if (LocalDateTime.now().isAfter(checkInDateTime)) {
+            throw new RuntimeException("Cannot cancel booking: check-in time has passed for this night");
+        }
+
+        // P4: Soft cancel - set status to CANCELLED so rooms become available again
+        booking.setStatus("CANCELLED");
+        bookingRepository.save(booking);
     }
 
     private BookingDTO convertToDTO(Booking booking) {

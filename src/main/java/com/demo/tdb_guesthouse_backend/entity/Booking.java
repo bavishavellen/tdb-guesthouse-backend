@@ -11,6 +11,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Entity
 @Table(name = "bookings")
@@ -45,6 +46,9 @@ public class Booking {
     @Column(name = "status", nullable = false, length = 20)
     private String status = "CONFIRMED";
 
+    @Column(name = "idempotency_key", length = 255, unique = true)
+    private String idempotencyKey;
+
     public Booking() {
     }
 
@@ -59,6 +63,20 @@ public class Booking {
         this.totalPrice = totalPrice;
         this.bookingDate = bookingDate;
         this.status = status;
+    }
+
+    public Booking(RoomType roomType, String devoteeName, String devoteePhone,
+                   LocalDate night, Integer numberOfRooms, BigDecimal totalPrice,
+                   LocalDateTime bookingDate, String status, String idempotencyKey) {
+        this.roomType = roomType;
+        this.devoteeName = devoteeName;
+        this.devoteePhone = devoteePhone;
+        this.night = night;
+        this.numberOfRooms = numberOfRooms;
+        this.totalPrice = totalPrice;
+        this.bookingDate = bookingDate;
+        this.status = status;
+        this.idempotencyKey = idempotencyKey;
     }
 
     public Long getId() {
@@ -131,5 +149,26 @@ public class Booking {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Booking)) return false;
+        Booking booking = (Booking) o;
+        return Objects.equals(id, booking.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
     }
 }
